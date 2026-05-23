@@ -1,0 +1,27 @@
+{
+  "name": "Noodle Quality Dashboard",
+  "short_name": "Quality Dashboard",
+  "description": "لوحة تحكم جودة إنتاج النودلز - BRCGS",
+  "start_url": "./noodle_dashboard_pwa.html",
+  "display": "standalone",
+  "background_color": "#111827",
+  "theme_color": "#111827",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["productivity", "business"],
+  "lang": "ar",
+  "dir": "rtl"
+}

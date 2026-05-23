@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Noodle Production — Quality Dashboard</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#111827">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quality Dashboard">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --blue:#2563eb;--blt:#dbeafe;--bdk:#1e40af;
+  --green:#16a34a;--glt:#dcfce7;--gdk:#14532d;
+  --amber:#d97706;--alt:#fef3c7;--adk:#78350f;
+  --red:#dc2626;--rlt:#fee2e2;--rdk:#7f1d1d;
+  --g50:#f9fafb;--g100:#f3f4f6;--g200:#e5e7eb;--g300:#d1d5db;
+  --g400:#9ca3af;--g500:#6b7280;--g600:#4b5563;--g700:#374151;
+  --g800:#1f2937;--g900:#111827;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--g50);color:var(--g800);font-size:13px}
+/* Layout */
+.sb{position:fixed;top:0;left:0;width:220px;height:100vh;background:var(--g900);overflow-y:auto;z-index:200}
+.main{margin-left:220px;min-height:100vh}
+.topbar{background:#fff;border-bottom:1px solid var(--g200);padding:10px 22px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.content{padding:20px}
+/* Sidebar */
+.sb-logo{padding:16px 16px 12px;border-bottom:1px solid rgba(255,255,255,.08)}
+.sb-logo h1{color:#fff;font-size:13px;font-weight:600;line-height:1.3}
+.sb-logo p{color:var(--g400);font-size:10px;margin-top:2px}
+.nav-grp{padding:12px 12px 4px;color:var(--g500);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.9px}
+.nav-item{display:flex;align-items:center;gap:8px;padding:8px 14px;color:var(--g400);cursor:pointer;border-left:3px solid transparent;font-size:12px;transition:all .15s}
+.nav-item:hover{background:rgba(255,255,255,.05);color:#fff}
+.nav-item.active{background:rgba(37,99,235,.18);color:#93c5fd;border-left-color:var(--blue)}
+/* Topbar */
+.page-title{font-size:15px;font-weight:600;color:var(--g800)}
+.page-sub{font-size:11px;color:var(--g500)}
+.badge{background:var(--glt);color:var(--gdk);font-size:11px;padding:3px 10px;border-radius:20px;font-weight:500}
+/* Pages */
+.page{display:none}.page.active{display:block}
+/* Cards */
+.card{background:#fff;border:1px solid var(--g200);border-radius:10px;padding:16px;margin-bottom:14px}
+.card-title{font-size:13px;font-weight:600;color:var(--g700);margin-bottom:12px}
+.card-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+/* Metrics */
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:16px}
+.mc{background:#fff;border:1px solid var(--g200);border-radius:10px;padding:13px}
+.mc-lbl{font-size:10px;color:var(--g500);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}
+.mc-val{font-size:22px;font-weight:700;line-height:1;color:var(--g800)}
+.mc-sub{font-size:10px;color:var(--g400);margin-top:3px}
+.ok{color:var(--green)}.warn{color:var(--amber)}.bad{color:var(--red)}
+/* Controls bar */
+.ctrl{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid var(--g200);border-radius:8px;padding:10px 14px}
+.ctrl label{font-size:11px;color:var(--g500);font-weight:500}
+.ctrl select{font-size:12px;padding:5px 8px;border-radius:6px;border:1px solid var(--g300);background:var(--g50);color:var(--g700);cursor:pointer}
+/* Buttons */
+.btn{padding:7px 14px;border-radius:7px;border:1.5px solid var(--g300);background:#fff;color:var(--g700);font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;white-space:nowrap}
+.btn:hover{background:var(--g50)}
+.btn.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btn.primary:hover{background:var(--bdk)}
+.btn.success{background:var(--green);color:#fff;border-color:var(--green)}
+.btn.danger{border-color:#fca5a5;color:var(--red)}
+.btn-row{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+/* Pill */
+.pill{display:inline-block;font-size:10px;font-weight:600;padding:2px 7px;border-radius:10px}
+.pill.ok{background:var(--glt);color:var(--gdk)}
+.pill.warn{background:var(--alt);color:var(--adk)}
+.pill.bad{background:var(--rlt);color:var(--rdk)}
+/* Legend */
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px}
+.li{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--g500)}
+.ld{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+/* Table */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;padding:7px 9px;background:var(--g50);color:var(--g500);font-weight:600;font-size:10px;text-transform:uppercase;border-bottom:1px solid var(--g200);white-space:nowrap}
+td{padding:6px 9px;border-bottom:1px solid var(--g100);color:var(--g700)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--g50)}
+tr.total-row td{font-weight:600;background:var(--g50)}
+/* Progress */
+.prog-wrap{background:var(--g100);border-radius:4px;height:5px;overflow:hidden;margin-top:3px}
+.prog-bar{height:5px;border-radius:4px;transition:width .4s}
+/* Empty state */
+.empty{text-align:center;padding:40px 20px;color:var(--g400)}
+.empty .ico{font-size:36px;margin-bottom:10px}
+/* Hint */
+.hint{background:var(--blt);border:1px solid #bfdbfe;border-radius:7px;padding:9px 13px;font-size:12px;color:var(--bdk);margin-bottom:12px;line-height:1.6}
+/* ═══════════════════════════════════
+   GRR DATA ENTRY — REDESIGNED
+   ═══════════════════════════════════ */
+.prop-selector{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
+.prop-btn{border:2px solid var(--g200);border-radius:10px;padding:12px 8px;text-align:center;cursor:pointer;transition:all .18s;background:#fff}
+.prop-btn:hover{border-color:var(--blue);background:var(--blt)}
+.prop-btn.active{border-color:var(--blue);background:var(--blt)}
+.prop-btn .pb-icon{font-size:22px;margin-bottom:4px}
+.prop-btn .pb-name{font-size:11px;font-weight:600;color:var(--g700)}
+.prop-btn .pb-unit{font-size:10px;color:var(--g500);margin-top:1px}
+.prop-btn .pb-spec{font-size:9px;color:var(--g400);margin-top:2px}
+.prop-btn.active .pb-name{color:var(--blue)}
+/* Operator tabs */
+.op-tabs{display:flex;gap:6px;margin-bottom:14px}
+.op-tab{padding:7px 18px;border:1.5px solid var(--g300);border-radius:20px;background:none;color:var(--g600);font-size:12px;font-weight:500;cursor:pointer;transition:all .15s}
+.op-tab.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+/* Input grid */
+.inp-grid{display:grid;grid-template-columns:auto repeat(10,1fr);gap:4px;margin-bottom:6px;align-items:center}
+.inp-grid-header{display:grid;grid-template-columns:auto repeat(10,1fr);gap:4px;margin-bottom:4px}
+.ig-hdr{text-align:center;font-size:10px;font-weight:600;color:var(--g500);text-transform:uppercase;padding:0 2px}
+.ig-lbl{font-size:11px;font-weight:600;color:var(--g600);white-space:nowrap;padding-right:8px}
+.ig-cell{width:100%;text-align:center;font-size:12px;padding:6px 2px;border-radius:5px;border:1.5px solid var(--g200);background:var(--g50);color:var(--g800);transition:all .15s;min-width:0}
+.ig-cell:focus{outline:none;border-color:var(--blue);background:#fff;box-shadow:0 0 0 2px rgba(37,99,235,.15)}
+.ig-cell.filled{background:var(--blt);border-color:#93c5fd;color:var(--bdk);font-weight:500}
+.ig-cell.ooc{background:#fef2f2;border-color:#fca5a5;color:var(--red)}
+/* Spec indicators */
+.spec-row{display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:8px 12px;background:var(--g50);border-radius:7px;border:1px solid var(--g200);flex-wrap:wrap}
+.spec-item{font-size:11px;color:var(--g600)}
+.spec-item strong{font-weight:600;color:var(--g800)}
+.spec-item.lsl strong{color:var(--red)}
+.spec-item.usl strong{color:var(--red)}
+.spec-item.nom strong{color:var(--blue)}
+/* Live range per part */
+.range-row{display:grid;grid-template-columns:auto repeat(10,1fr);gap:4px;margin-top:3px}
+.range-cell{text-align:center;font-size:9px;color:var(--g400);padding:1px 0}
+/* Settings */
+.spc-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.spc-card{background:#fff;border:1px solid var(--g200);border-radius:10px;overflow:hidden}
+.spc-hdr{padding:11px 14px 9px;border-bottom:1px solid var(--g100);display:flex;align-items:center;justify-content:space-between}
+.spc-body{padding:12px 14px}
+.spc-fields{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:8px}
+.sf label{font-size:9px;color:var(--g500);font-weight:600;text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px}
+.sf input{width:100%;padding:6px 8px;border:1.5px solid var(--g300);border-radius:6px;font-size:13px;color:var(--g800);background:var(--g50)}
+.sf input:focus{outline:none;border-color:var(--blue);background:#fff}
+.sf input.invalid{border-color:var(--red);background:var(--rlt)}
+.spec-bar-w{background:var(--g100);border-radius:3px;height:6px;position:relative;overflow:hidden;margin-top:4px}
+.spec-bar-f{position:absolute;left:0;top:0;height:6px;background:var(--blue);border-radius:3px;transition:width .3s}
+.vm{font-size:11px;padding:5px 9px;border-radius:6px;margin-top:5px;display:none}
+.vm.err{background:var(--rlt);color:var(--rdk);border:1px solid #fca5a5;display:block}
+.vm.ok2{background:var(--glt);color:var(--gdk);border:1px solid #86efac;display:block}
+/* Export cards */
+.exp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px}
+.exp-card{background:#fff;border:1px solid var(--g200);border-radius:10px;padding:16px;text-align:center;cursor:pointer;transition:all .2s}
+.exp-card:hover{border-color:var(--blue);box-shadow:0 2px 12px rgba(37,99,235,.12);transform:translateY(-2px)}
+.exp-card .ei{font-size:28px;margin-bottom:6px}
+.exp-card .et{font-size:12px;font-weight:600;color:var(--g800);margin-bottom:3px}
+.exp-card .es{font-size:10px;color:var(--g500)}
+/* Drop zone */
+.drop-zone{border:2px dashed var(--g300);border-radius:10px;padding:30px;text-align:center;cursor:pointer;background:#fff;transition:all .2s}
+.drop-zone:hover,.drop-zone.over{border-color:var(--blue);background:var(--blt)}
+.drop-zone p{font-size:12px;color:var(--g500);margin-top:4px}
+/* Capability */
+.cap-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:9px;margin-bottom:14px}
+.cap-tile{background:#fff;border:1px solid var(--g200);border-radius:10px;padding:13px;text-align:center}
+.cap-tile .cv{font-size:20px;font-weight:700;margin:4px 0}
+.cap-tile .cl{font-size:9px;color:var(--g500);text-transform:uppercase;letter-spacing:.3px}
+.cap-tile .cs{font-size:9px;color:var(--g400);margin-top:2px}
+/* Regression */
+.reg-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.reg-box{background:#fff;border:1px solid var(--g200);border-radius:10px;padding:14px}
+.reg-box textarea{width:100%;min-height:170px;border:1px solid var(--g300);border-radius:6px;padding:7px 9px;font-size:12px;font-family:monospace;resize:vertical;background:var(--g50)}
+.reg-box textarea:focus{outline:none;border-color:var(--blue);background:#fff}
+.rs-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.rs{background:var(--g50);border:1px solid var(--g200);border-radius:7px;padding:9px 12px}
+.rs-lbl{font-size:10px;color:var(--g500);text-transform:uppercase;letter-spacing:.3px;margin-bottom:2px}
+.rs-val{font-size:17px;font-weight:700;color:var(--g800)}
+/* Toast */
+.toast{position:fixed;bottom:20px;right:20px;background:var(--g900);color:#fff;padding:9px 16px;border-radius:7px;font-size:12px;font-weight:500;z-index:999;opacity:0;transform:translateY(6px);transition:all .25s;pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+</style>
+</head>
+<body>
+
+<!-- ■ SIDEBAR ■ -->
+<div class="sb">
+  <div class="sb-logo">
+    <h1>🍜 Noodle Production</h1>
+    <p>Quality Dashboard — BRCGS / FSSC</p>
+  </div>
+  <div class="nav-grp">Monitoring</div>
+  <div class="nav-item active" onclick="go('p-spc',this)">📊 Control Charts (SPC)</div>
+  <div class="nav-grp">Process Analysis</div>
+  <div class="nav-item" onclick="go('p-cap',this)">🎯 Process Capability</div>
+  <div class="nav-item" onclick="go('p-reg',this)">📐 Regression Analysis</div>
+  <div class="nav-grp">Gage R&R (MSA)</div>
+  <div class="nav-item" onclick="go('p-entry',this)">✏️ Data Entry</div>
+  <div class="nav-item" onclick="go('p-grr',this)">🔬 R&R Results</div>
+  <div class="nav-item" onclick="go('p-anova',this)">📋 ANOVA Table</div>
+  <div class="nav-grp">Data & Configuration</div>
+  <div class="nav-item" onclick="go('p-io',this)">📁 Import / Export</div>
+  <div class="nav-item" onclick="go('p-settings',this)">⚙️ Spec Limits</div>
+</div>
+
+<!-- ■ MAIN ■ -->
+<div class="main">
+  <div id="pwa-install-btn" onclick="installPWA()" style="display:none;position:fixed;bottom:20px;right:20px;z-index:9999;background:#2563eb;color:#fff;border:none;border-radius:50px;padding:12px 20px;font-size:13px;font-weight:600;cursor:pointer;align-items:center;gap:8px;box-shadow:0 4px 15px rgba(37,99,235,0.4);">📲 تثبيت التطبيق</div>
+<div class="topbar">
+    <div>
+      <div class="page-title" id="pg-title">Control Charts — SPC</div>
+      <div class="page-sub">Lines 1–6 &nbsp;·&nbsp; BRCGS Issue 9 &nbsp;·&nbsp; FSSC 22000</div>
+    </div>
+    <span class="badge">● Live</span>
+  </div>
+  <div class="content">
+
+  <!-- ═══ SPC ═══════════════════════════════════════════ -->
+  <div id="p-spc" class="page active">
+    <div class="ctrl">
+      <label>Line:</label>
+      <select onchange="buildSPC()">
+        <option>All lines</option><option>Line 1</option><option>Line 2</option>
+        <option>Line 3</option><option>Line 4</option><option>Line 5</option><option>Line 6</option>
+      </select>
+      <label>Characteristic:</label>
+      <select id="spc-prop" onchange="buildSPC()">
+        <option value="w">Piece weight (g)</option>
+        <option value="m">Moisture (%)</option>
+        <option value="t">Strip thickness (mm)</option>
+        <option value="f">Fat content (%)</option>
+      </select>
+      <span id="spc-spec" style="font-size:11px;color:var(--g500)"></span>
+    </div>
+    <div class="metrics" id="spc-metrics"></div>
+    <div class="card">
+      <div class="card-title">📈 X̄ Chart — subgroup means (n = 4)</div>
+      <div class="legend">
+        <div class="li"><span class="ld" style="background:#2563eb"></span>X̄</div>
+        <div class="li"><span class="ld" style="background:#dc2626"></span>UCL / LCL</div>
+        <div class="li"><span class="ld" style="background:#d97706;width:18px;height:3px;border-radius:0"></span>Center line</div>
+      </div>
+      <div style="position:relative;height:220px"><canvas id="cXbar"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">📉 R Chart — subgroup range</div>
+      <div class="legend">
+        <div class="li"><span class="ld" style="background:#16a34a"></span>Range R</div>
+        <div class="li"><span class="ld" style="background:#dc2626"></span>UCL</div>
+      </div>
+      <div style="position:relative;height:150px"><canvas id="cR"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ═══ CAPABILITY ════════════════════════════════════ -->
+  <div id="p-cap" class="page">
+    <div class="ctrl">
+      <label>Characteristic:</label>
+      <select id="cap-prop" onchange="runCap()">
+        <option value="w">Piece weight (g)</option>
+        <option value="m">Moisture (%)</option>
+        <option value="t">Strip thickness (mm)</option>
+        <option value="f">Fat content (%)</option>
+      </select>
+      <label>Sample size:</label>
+      <select id="cap-n" onchange="runCap()">
+        <option value="50">50</option><option value="100" selected>100</option>
+        <option value="200">200</option><option value="500">500</option>
+      </select>
+      <button class="btn primary" onclick="runCap()">▶ Run</button>
+    </div>
+    <div class="cap-tiles" id="cap-tiles"></div>
+    <div class="card-row">
+      <div class="card">
+        <div class="card-title">📊 Distribution vs Spec Limits</div>
+        <div style="position:relative;height:230px"><canvas id="cCapHist"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">📉 Normal Probability Plot</div>
+        <div style="position:relative;height:230px"><canvas id="cNorm"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">✅ Capability Interpretation</div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Index</th><th>Value</th><th>Status</th><th>Interpretation</th><th>Recommended action</th></tr></thead>
+        <tbody id="cap-interp"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- ═══ REGRESSION ════════════════════════════════════ -->
+  <div id="p-reg" class="page">
+    <div class="hint">📐 Enter X (predictor) and Y (response) values — one per line — or choose a preset. Supports simple linear regression with full statistics.</div>
+    <div class="reg-grid">
+      <div class="reg-box">
+        <div class="card-title" style="margin-bottom:7px">X values (predictor)</div>
+        <select id="reg-preset" onchange="loadPreset(this.value)" style="font-size:12px;padding:5px 8px;border-radius:6px;border:1px solid var(--g300);background:var(--g50);width:100%;margin-bottom:8px">
+          <option value="">— Select preset dataset —</option>
+          <option value="tm">Drying temp → Moisture %</option>
+          <option value="sw">Line speed → Piece weight</option>
+          <option value="tf">Frying time → Fat content</option>
+          <option value="tw">Strip thickness → Piece weight</option>
+        </select>
+        <div style="font-size:10px;color:var(--g500);margin-bottom:4px;font-weight:600;text-transform:uppercase;letter-spacing:.3px">X label</div>
+        <input id="reg-xl" type="text" placeholder="e.g. Drying Temp (°C)" style="width:100%;padding:5px 8px;border-radius:6px;border:1px solid var(--g300);font-size:12px;background:var(--g50);margin-bottom:6px">
+        <div style="font-size:10px;color:var(--g500);margin-bottom:4px;font-weight:600;text-transform:uppercase;letter-spacing:.3px">X data — one value per line</div>
+        <textarea id="reg-x" placeholder="140&#10;150&#10;160&#10;..."></textarea>
+      </div>
+      <div class="reg-box">
+        <div class="card-title" style="margin-bottom:7px">Y values (response)</div>
+        <div style="height:37px;margin-bottom:8px"></div>
+        <div style="font-size:10px;color:var(--g500);margin-bottom:4px;font-weight:600;text-transform:uppercase;letter-spacing:.3px">Y label</div>
+        <input id="reg-yl" type="text" placeholder="e.g. Moisture (%)" style="width:100%;padding:5px 8px;border-radius:6px;border:1px solid var(--g300);font-size:12px;background:var(--g50);margin-bottom:6px">
+        <div style="font-size:10px;color:var(--g500);margin-bottom:4px;font-weight:600;text-transform:uppercase;letter-spacing:.3px">Y data — one value per line</div>
+        <textarea id="reg-y" placeholder="9.4&#10;8.8&#10;8.3&#10;..."></textarea>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn primary" onclick="runReg()">▶ Run regression</button>
+      <button class="btn" onclick="clearReg()">🗑 Clear</button>
+    </div>
+    <div id="reg-out" style="display:none">
+      <div class="rs-grid">
+        <div class="rs"><div class="rs-lbl">Equation</div><div class="rs-val" id="rg-eq" style="font-size:13px">—</div></div>
+        <div class="rs"><div class="rs-lbl">R²</div><div class="rs-val" id="rg-r2">—</div><div style="font-size:10px;color:var(--g400)">variance explained</div></div>
+        <div class="rs"><div class="rs-lbl">Pearson r</div><div class="rs-val" id="rg-r">—</div></div>
+        <div class="rs"><div class="rs-lbl">Std error (Sε)</div><div class="rs-val" id="rg-se">—</div></div>
+        <div class="rs"><div class="rs-lbl">F-statistic</div><div class="rs-val" id="rg-f">—</div></div>
+        <div class="rs"><div class="rs-lbl">p-value</div><div class="rs-val" id="rg-p">—</div></div>
+        <div class="rs"><div class="rs-lbl">Slope (b)</div><div class="rs-val" id="rg-b">—</div></div>
+        <div class="rs"><div class="rs-lbl">Intercept (a)</div><div class="rs-val" id="rg-a">—</div></div>
+      </div>
+      <div class="card-row">
+        <div class="card"><div class="card-title">📈 Scatter + Regression line</div>
+          <div style="position:relative;height:260px"><canvas id="cScat"></canvas></div></div>
+        <div class="card"><div class="card-title">📊 Residuals vs Fitted</div>
+          <div style="position:relative;height:260px"><canvas id="cResid"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">🔮 Predict Y from X</div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <label style="font-size:12px;color:var(--g600)">X =</label>
+          <input type="number" id="rg-px" step="0.01" style="padding:6px 9px;border-radius:6px;border:1px solid var(--g300);font-size:13px;width:110px">
+          <button class="btn primary" onclick="predY()">Predict →</button>
+          <span id="rg-pred" style="font-size:14px;font-weight:600;color:var(--blue)"></span>
+        </div>
+      </div>
+      <div class="card"><div class="card-title">📋 ANOVA Table</div>
+        <div class="tbl-wrap"><table><thead><tr><th>Source</th><th>SS</th><th>df</th><th>MS</th><th>F</th><th>p-value</th></tr></thead>
+        <tbody id="rg-anova"></tbody></table></div></div>
+    </div>
+    <div id="reg-empty" class="card"><div class="empty"><div class="ico">📐</div><p>Select a preset or enter data, then click Run regression.</p></div></div>
+  </div>
+
+  <!-- ═══ GRR DATA ENTRY — REDESIGNED ══════════════════ -->
+  <div id="p-entry" class="page">
+
+    <!-- STEP 1: Choose characteristic -->
+    <div class="card">
+      <div class="card-title">Step 1 — Choose the quality characteristic to measure</div>
+      <div class="prop-selector" id="prop-sel"></div>
+    </div>
+
+    <!-- STEP 2: Spec reference bar -->
+    <div class="spec-row" id="spec-row">
+      <span class="spec-item lsl">LSL: <strong id="sr-lsl">—</strong></span>
+      <span class="spec-item nom">Nominal: <strong id="sr-nom">—</strong></span>
+      <span class="spec-item usl">USL: <strong id="sr-usl">—</strong></span>
+      <span class="spec-item">Tolerance: <strong id="sr-tol">—</strong></span>
+      <span class="spec-item" style="margin-left:auto;font-size:10px;color:var(--g400)">⚠ Cells turn red if value is outside spec</span>
+    </div>
+
+    <!-- STEP 3: Select operator & enter values -->
+    <div class="card">
+      <div class="card-title" id="entry-card-title">Step 2 — Select operator and enter measurements</div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+        <div class="op-tabs" id="op-tabs"></div>
+        <div class="btn-row" style="margin:0">
+          <button class="btn primary" onclick="loadDemoEntry()">⚡ Demo data</button>
+          <button class="btn success" onclick="doCalcGRR()">🔬 Calculate R&R →</button>
+          <button class="btn danger" onclick="clearEntry()">🗑 Clear all</button>
+        </div>
+      </div>
+
+      <!-- The 10-part × 2-rep grid -->
+      <div style="overflow-x:auto">
+        <div class="inp-grid-header" id="grid-header"></div>
+        <div class="inp-grid" id="grid-r1"></div>
+        <div class="inp-grid" id="grid-r2"></div>
+        <div class="range-row" id="grid-range"></div>
+      </div>
+    </div>
+
+    <!-- STEP 4: Progress + Summary -->
+    <div class="card">
+      <div class="card-title">Progress</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px" id="prog-bars"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">All measurements — summary table</div>
+      <div class="tbl-wrap"><table>
+        <thead><tr id="sum-head"></tr></thead>
+        <tbody id="sum-body"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- ═══ GRR RESULTS ════════════════════════════════════ -->
+  <div id="p-grr" class="page">
+    <div id="grr-empty" class="card"><div class="empty"><div class="ico">🔬</div>
+      <p>No data yet — go to <strong>Data Entry</strong> and fill measurements.</p>
+      <button class="btn primary" style="margin-top:12px" onclick="go('p-entry',document.querySelectorAll('.nav-item')[3])">Go to Data Entry →</button>
+    </div></div>
+    <div id="grr-content" style="display:none">
+      <div class="metrics" id="grr-metrics"></div>
+      <div class="card-row">
+        <div class="card"><div class="card-title">🍩 Variance components</div>
+          <div class="legend">
+            <div class="li"><span class="ld" style="background:#16a34a"></span>Part var.</div>
+            <div class="li"><span class="ld" style="background:#2563eb"></span>Repeatability</div>
+            <div class="li"><span class="ld" style="background:#d97706"></span>Reproducibility</div>
+          </div>
+          <div style="position:relative;height:210px"><canvas id="cVar"></canvas></div></div>
+        <div class="card"><div class="card-title">👥 Operator averages</div>
+          <div style="position:relative;height:210px"><canvas id="cOp"></canvas></div></div>
+      </div>
+      <div class="card"><div class="card-title">✅ AIAG MSA Acceptance Criteria</div>
+        <div class="tbl-wrap"><table><thead><tr><th style="width:35%">Criterion</th><th>Target</th><th>Result</th><th>Status</th></tr></thead>
+        <tbody id="grr-accept"></tbody></table></div></div>
+      <div class="card"><div class="card-title">📈 Operator × Part Interaction</div>
+        <div class="legend" id="inter-legend"></div>
+        <div style="position:relative;height:210px"><canvas id="cInter"></canvas></div></div>
+    </div>
+  </div>
+
+  <!-- ═══ ANOVA ══════════════════════════════════════════ -->
+  <div id="p-anova" class="page">
+    <div id="anova-empty" class="card"><div class="empty"><div class="ico">📋</div><p>Run Gage R&R calculation first.</p></div></div>
+    <div id="anova-content" style="display:none">
+      <div class="card"><div class="card-title">📋 ANOVA Table</div>
+        <div class="tbl-wrap"><table><thead><tr><th>Source</th><th>SS</th><th>df</th><th>MS</th><th>F</th><th>Contrib %</th><th>Verdict</th></tr></thead>
+        <tbody id="anova-body"></tbody></table></div></div>
+      <div class="card"><div class="card-title">📊 Variance contributions</div>
+        <div style="position:relative;height:240px"><canvas id="cAnova"></canvas></div></div>
+    </div>
+  </div>
+
+  <!-- ═══ IMPORT / EXPORT ════════════════════════════════ -->
+  <div id="p-io" class="page">
+    <div class="card">
+      <div class="card-title">📥 Import Data</div>
+      <p class="hint" style="margin-bottom:12px">Drag & drop <strong>Excel (.xlsx)</strong>, <strong>CSV</strong>, or <strong>JSON</strong> backup file. The dashboard auto-detects the format.</p>
+      <div class="drop-zone" id="dz" onclick="document.getElementById('fi').click()" ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="dzDrop(event)">
+        <div style="font-size:34px;margin-bottom:6px">📂</div>
+        <strong>Drop file here or click to browse</strong>
+        <p>Excel, CSV, or JSON — max 5 MB</p>
+        <input type="file" id="fi" style="display:none" accept=".xlsx,.xls,.csv,.json" onchange="handleFile(this)">
+      </div>
+      <div id="io-status" style="margin-top:8px;font-size:12px;color:var(--g500)"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">📤 Export & Save Reports</div>
+      <div class="exp-grid">
+        <div class="exp-card" onclick="expExcel()"><div class="ei">📊</div><div class="et">Excel (.xlsx)</div><div class="es">Measurements + Spec Limits + Regression</div></div>
+        <div class="exp-card" onclick="expCSV()"><div class="ei">📄</div><div class="et">CSV</div><div class="es">Raw GRR measurements flat table</div></div>
+        <div class="exp-card" onclick="expJSON()"><div class="ei">🗃</div><div class="et">JSON Backup</div><div class="es">Full session — reimport to restore</div></div>
+        <div class="exp-card" onclick="expPDF()"><div class="ei">📕</div><div class="et">PDF Report</div><div class="es">Opens print dialog — Save as PDF</div></div>
+        <div class="exp-card" onclick="expWord()"><div class="ei">📘</div><div class="et">Word (.rtf)</div><div class="es">Editable report — opens in MS Word</div></div>
+        <div class="exp-card" onclick="expSpec()"><div class="ei">📋</div><div class="et">Spec Sheet CSV</div><div class="es">LSL / Nominal / USL for all characteristics</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">💾 Browser Session</div>
+      <div class="btn-row">
+        <button class="btn primary" onclick="saveSess()">💾 Save session</button>
+        <button class="btn" onclick="loadSess()">📂 Load saved session</button>
+        <button class="btn danger" onclick="clearSess()">🗑 Clear saved session</button>
+      </div>
+      <div id="sess-status" style="margin-top:7px;font-size:12px;color:var(--g500)"></div>
+    </div>
+  </div>
+
+  <!-- ═══ SETTINGS ════════════════════════════════════════ -->
+  <div id="p-settings" class="page">
+    <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:7px;padding:10px 14px;font-size:12px;color:#78350f;margin-bottom:12px;line-height:1.6">
+      ⚙️ Edit LSL, Nominal and USL for each characteristic. Changes apply immediately to control charts, capability analysis, and Gage R&R cell highlighting.
+    </div>
+    <div class="spc-grid" id="spc-grid"></div>
+    <div style="display:flex;gap:8px;padding-top:14px;border-top:1px solid var(--g200)">
+      <button class="btn primary" onclick="applySettings()">💾 Save & apply</button>
+      <button class="btn" onclick="resetDefaults()">↺ Reset to defaults</button>
+    </div>
+    <div id="set-msg" class="vm" style="margin-top:8px"></div>
+  </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   DATA STORE
+   ═══════════════════════════════════════════════════════════ */
+const DEF = {
+  w:{name:'Piece weight',  icon:'⚖️', unit:'g',   lsl:51,  usl:55,  nom:53,  mean:53.0, std:0.55},
+  m:{name:'Moisture',      icon:'💧', unit:'%',   lsl:2.5, usl:3.8, nom:3.2, mean:3.2,  std:0.18},
+  t:{name:'Strip thickness',icon:'📏',unit:'mm',  lsl:1.12,usl:1.18,nom:1.14,mean:1.14, std:0.008},
+  f:{name:'Fat content',   icon:'🍳', unit:'%',   lsl:15,  usl:21,  nom:18,  mean:18.1, std:0.95}
+};
+let PROPS = JSON.parse(JSON.stringify(DEF));
+let OPS = ['Ahmed','Mohamed','Sara'];
+
+// meas[propKey][opIndex][partIndex][repIndex]  (4 props × 3 ops × 10 parts × 2 reps)
+let meas = initMeas();
+let curProp = 'w';
+let curOp   = 0;
+let rSlope=0, rInt=0, rXs=[], rYs=[];
+const CH = {};
+
+function initMeas(){
+  const m={};
+  Object.keys(DEF).forEach(k=>{ m[k]=Array.from({length:3},()=>Array.from({length:10},()=>[null,null])); });
+  return m;
+}
+
+/* ═══ NAVIGATION ══════════════════════════════════════════ */
+const TITLES = {
+  'p-spc':'Control Charts — SPC','p-cap':'Process Capability',
+  'p-reg':'Regression Analysis','p-entry':'Gage R&R — Data Entry',
+  'p-grr':'Gage R&R Results','p-anova':'ANOVA Table',
+  'p-io':'Import / Export','p-settings':'Spec Limits & Settings'
+};
+function go(id, el){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if(el) el.classList.add('active');
+  document.getElementById('pg-title').textContent = TITLES[id]||'';
+  if(id==='p-spc')   buildSPC();
+  if(id==='p-cap')   runCap();
+  if(id==='p-entry') renderEntryPage();
+}
+
+/* ═══ MATH ════════════════════════════════════════════════ */
+function rnd(x,d=2){return +x.toFixed(d);}
+function arr_mean(a){return a.reduce((s,v)=>s+v,0)/a.length;}
+function arr_std(a){const m=arr_mean(a);return Math.sqrt(a.reduce((s,v)=>s+(v-m)**2,0)/(a.length-1));}
+function randN(mu,s){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return mu+s*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function normCDF(z){return .5*(1+erf(z/Math.SQRT2));}
+function erf(x){const a=[.254829592,-.284496736,1.421413741,-1.453152027,1.061405429],p=.3275911;const t=1/(1+p*Math.abs(x));let s=0;a.forEach((c,i)=>s+=c*Math.pow(t,i+1));const r=1-s*Math.exp(-x*x);return x>=0?r:-r;}
+function ppmEst(mean,std,usl,lsl){return Math.round(Math.max(0,(1-normCDF((usl-mean)/std)+normCDF((lsl-mean)/std))*1e6));}
+function cpCalc(std,usl,lsl){return(usl-lsl)/(6*std);}
+function cpkCalc(mean,std,usl,lsl){return Math.min((usl-mean)/(3*std),(mean-lsl)/(3*std));}
+function idxCls(v){return v>=1.33?'ok':v>=1.0?'warn':'bad';}
+function mkChart(id,type,data,opts){if(CH[id])CH[id].destroy();CH[id]=new Chart(document.getElementById(id),{type,data,options:opts});}
+
+/* ═══ SPC ═════════════════════════════════════════════════ */
+function buildSPC(){
+  const k=document.getElementById('spc-prop').value;
+  const d=PROPS[k];
+  const n=25,ss=4;
+  const lbl=Array.from({length:n},(_,i)=>`S${i+1}`);
+  const data=Array.from({length:n},()=>rnd(Array.from({length:ss},()=>randN(d.mean,d.std)).reduce((a,b)=>a+b)/ss,3));
+  data[7]=rnd(d.mean+3.5*d.std/Math.sqrt(ss),3);
+  data[18]=rnd(d.mean-3.2*d.std/Math.sqrt(ss),3);
+  const ucl=rnd(d.mean+3*d.std/Math.sqrt(ss),3);
+  const lcl=rnd(d.mean-3*d.std/Math.sqrt(ss),3);
+  const ooc=data.filter(v=>v>ucl||v<lcl).length;
+  const cp=rnd(cpCalc(d.std,d.usl,d.lsl),2);
+  const cpk=rnd(cpkCalc(d.mean,d.std,d.usl,d.lsl),2);
+  const pp=ppmEst(d.mean,d.std,d.usl,d.lsl);
+  document.getElementById('spc-spec').textContent=`LSL ${d.lsl} / USL ${d.usl} ${d.unit}`;
+  document.getElementById('spc-metrics').innerHTML=[
+    {l:'Mean X̄',v:d.mean,u:d.unit,c:'ok'},
+    {l:'Std Dev σ',v:d.std,u:d.unit,c:''},
+    {l:'USL',v:d.usl,u:d.unit,c:''},
+    {l:'LSL',v:d.lsl,u:d.unit,c:''},
+    {l:'Cp',v:cp,u:'capability',c:idxCls(cp)},
+    {l:'Cpk',v:cpk,u:'performance',c:idxCls(cpk)},
+    {l:'OOC points',v:ooc,u:'of last 25',c:ooc===0?'ok':ooc<3?'warn':'bad'},
+    {l:'Est. PPM',v:pp.toLocaleString(),u:'defectives',c:pp<500?'ok':pp<5000?'warn':'bad'}
+  ].map(m=>`<div class="mc"><div class="mc-lbl">${m.l}</div><div class="mc-val ${m.c}">${m.v}</div><div class="mc-sub">${m.u}</div></div>`).join('');
+
+  mkChart('cXbar','line',{labels:lbl,datasets:[
+    {label:'X̄',data,borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.06)',pointRadius:data.map(v=>v>ucl||v<lcl?6:3),pointBackgroundColor:data.map(v=>v>ucl||v<lcl?'#dc2626':'#2563eb'),tension:.3,borderWidth:1.5},
+    {label:'UCL',data:Array(n).fill(ucl),borderColor:'#dc2626',borderDash:[6,3],pointRadius:0,borderWidth:1},
+    {label:'LCL',data:Array(n).fill(lcl),borderColor:'#dc2626',borderDash:[6,3],pointRadius:0,borderWidth:1},
+    {label:'CL',data:Array(n).fill(d.mean),borderColor:'#d97706',borderDash:[3,3],pointRadius:0,borderWidth:1.5}
+  ]},{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:9},maxRotation:0,maxTicksLimit:13}},y:{ticks:{font:{size:10}}}}});
+
+  const d2=2.059,d3=.880,rbar=d.std*d2,rucl=rnd(rbar*(1+3*d3/d2),3);
+  const rd=Array.from({length:n},()=>rnd(Math.max(0,randN(rbar,rbar*.28)),3));
+  mkChart('cR','bar',{labels:Array.from({length:n},(_,i)=>`${i+1}`),datasets:[
+    {label:'R',data:rd,backgroundColor:rd.map(v=>v>rucl?'rgba(220,38,38,.7)':'rgba(22,163,74,.55)'),borderRadius:2},
+    {label:'UCL',data:Array(n).fill(rucl),type:'line',borderColor:'#dc2626',borderDash:[5,3],pointRadius:0,borderWidth:1}
+  ]},{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:9},maxTicksLimit:13}},y:{ticks:{font:{size:10}}}}});
+}
+
+/* ═══ CAPABILITY ═══════════════════════════════════════════ */
+function runCap(){
+  const k=document.getElementById('cap-prop').value, d=PROPS[k];
+  const n=parseInt(document.getElementById('cap-n').value)||100;
+  const s=Array.from({length:n},()=>randN(d.mean,d.std));
+  const sm=arr_mean(s),ss=arr_std(s),tol=d.usl-d.lsl;
+  const cp=rnd(cpCalc(d.std,d.usl,d.lsl),3);
+  const cpk=rnd(cpkCalc(d.mean,d.std,d.usl,d.lsl),3);
+  const pp=rnd(tol/(6*ss),3),ppk=rnd(Math.min((d.usl-sm)/(3*ss),(sm-d.lsl)/(3*ss)),3);
+  const cpm=rnd(tol/(6*Math.sqrt(d.std**2+(d.mean-d.nom)**2)),3);
+  const sig=rnd(cpk*3+1.5,2);
+  const pp2=ppmEst(d.mean,d.std,d.usl,d.lsl);
+  const yld=rnd(100*(1-pp2/1e6),4);
+  const cls=v=>v>=1.33?'ok':v>=1.0?'warn':'bad';
+  document.getElementById('cap-tiles').innerHTML=[
+    {l:'Cp',v:cp,c:cls(cp),s:'Potential capability'},
+    {l:'Cpk',v:cpk,c:cls(cpk),s:'Actual capability'},
+    {l:'Pp',v:pp,c:cls(pp),s:'Long-term performance'},
+    {l:'Ppk',v:ppk,c:cls(ppk),s:'Actual LT performance'},
+    {l:'Cpm',v:cpm,c:cls(cpm),s:'Taguchi capability'},
+    {l:'Sigma level',v:sig,c:sig>=4?'ok':sig>=3?'warn':'bad',s:'σ level'},
+    {l:'Est. PPM',v:pp2.toLocaleString(),c:pp2<500?'ok':pp2<5000?'warn':'bad',s:'defective units'},
+    {l:'Yield %',v:yld+'%',c:yld>=99.9?'ok':yld>=99?'warn':'bad',s:'estimated'}
+  ].map(t=>`<div class="cap-tile"><div class="cl">${t.l}</div><div class="cv ${t.c}">${t.v}</div><div class="cs">${t.s}</div></div>`).join('');
+
+  // Histogram
+  const bins=20,mn=d.lsl-d.std*2,mx=d.usl+d.std*2,bw=(mx-mn)/bins;
+  const cnt=Array(bins).fill(0);
+  s.forEach(v=>{const i=Math.min(Math.floor((v-mn)/bw),bins-1);if(i>=0)cnt[i]++;});
+  const lbls=Array.from({length:bins},(_,i)=>rnd(mn+i*bw+bw/2,2));
+  const clrs=lbls.map(l=>l<d.lsl||l>d.usl?'rgba(220,38,38,.6)':'rgba(37,99,235,.6)');
+  const np=60,nX=Array.from({length:np},(_,i)=>mn+i*(mx-mn)/(np-1));
+  const nY=nX.map(x=>n*bw*(1/(d.std*Math.sqrt(2*Math.PI)))*Math.exp(-.5*((x-d.mean)/d.std)**2));
+  mkChart('cCapHist','bar',{labels:lbls,datasets:[
+    {label:'Count',data:cnt,backgroundColor:clrs,borderRadius:2},
+    {label:'Normal',data:nY,type:'line',borderColor:'#7c3aed',pointRadius:0,borderWidth:2,tension:.4}
+  ]},{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:9},maxTicksLimit:10,maxRotation:0}},y:{ticks:{font:{size:10}}}}});
+
+  // Normal prob plot
+  const srt=[...s].sort((a,b)=>a-b);
+  const pts=srt.map((v,i)=>({x:v,y:normCDF((i+.5)/n)*100}));
+  mkChart('cNorm','scatter',{datasets:[
+    {label:'Data',data:pts,backgroundColor:'rgba(37,99,235,.5)',pointRadius:3},
+    {label:'Line',data:[{x:Math.min(...srt),y:.1},{x:Math.max(...srt),y:99.9}],type:'line',borderColor:'#dc2626',pointRadius:0,borderWidth:1.5,borderDash:[4,3]}
+  ]},{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10}}},y:{ticks:{font:{size:10}}}}});
+
+  // Interpretation
+  document.getElementById('cap-interp').innerHTML=[
+    {i:'Cp',v:cp,t:'≥1.33',s:cls(cp),note:cp>=1.33?'Adequate capability':'Insufficient — reduce variation',act:cp>=1.33?'Maintain SPC':'Reduce common cause variation'},
+    {i:'Cpk',v:cpk,t:'≥1.33',s:cls(cpk),note:cpk>=1.33?'Well centred & capable':'Mean shifted — adjust centring',act:cpk>=1.33?'Monitor SPC':'Re-centre process'},
+    {i:'Pp',v:pp,t:'≥1.33',s:cls(pp),note:'Long-term performance index',act:pp>=1.33?'Stable long-term':'Investigate long-term sources'},
+    {i:'Ppk',v:ppk,t:'≥1.33',s:cls(ppk),note:'Actual long-term performance',act:ppk>=1.33?'Stable':'Review raw material / environment'},
+    {i:'Cpm',v:cpm,t:'≥1.33',s:cls(cpm),note:'Proximity to nominal target',act:cpm>=1.33?'On target':'Adjust to nominal'},
+    {i:'Sigma',v:sig+'σ',t:'≥4.5',s:sig>=4.5?'ok':sig>=3?'warn':'bad',note:`${sig}σ — ${pp2.toLocaleString()} PPM`,act:sig>=4.5?'World class':'Six Sigma project required'}
+  ].map(r=>`<tr><td><strong>${r.i}</strong></td><td><strong>${r.v}</strong></td><td><span class="pill ${r.s}">${r.s==='ok'?'Pass ✓':r.s==='warn'?'Watch ⚠':'Fail ✗'}</span></td><td>${r.note}</td><td style="color:var(--g500)">${r.act}</td></tr>`).join('');
+}
+
+/* ═══ REGRESSION ══════════════════════════════════════════ */
+const PRESETS={
+  tm:{x:[140,145,150,155,160,165,170,175,180,185,190,195,200,205,210,215,220,225,230,235],y:[9.4,9.1,8.8,8.6,8.3,8.1,7.9,7.6,7.4,7.2,7.0,6.9,6.7,6.6,6.4,6.3,6.1,6.0,5.8,5.7],xl:'Drying temp (°C)',yl:'Moisture (%)'},
+  sw:{x:[80,85,90,95,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175],y:[86.2,85.9,85.6,85.3,85.0,84.7,84.5,84.2,83.9,83.7,83.4,83.1,82.9,82.6,82.3,82.1,81.8,81.5,81.3,81.0],xl:'Line speed (m/min)',yl:'Piece weight (g)'},
+  tf:{x:[60,65,70,75,80,85,90,95,100,105,110,115,120,125,130,135,140,145,150,155],y:[14.2,15.1,15.8,16.5,17.1,17.7,18.3,18.8,19.3,19.7,20.1,20.5,20.8,21.1,21.4,21.6,21.9,22.1,22.3,22.5],xl:'Frying time (s)',yl:'Fat content (%)'},
+  tw:{x:[1.6,1.65,1.7,1.72,1.74,1.76,1.78,1.80,1.82,1.84,1.86,1.88,1.90,1.92,1.94,1.96,1.98,2.0,2.02,2.05],y:[80.1,81.5,82.9,83.5,84.0,84.6,85.1,85.6,86.1,86.6,87.1,87.6,88.1,88.5,89.0,89.4,89.8,90.2,90.6,91.2],xl:'Strip thickness (mm)',yl:'Piece weight (g)'}
+};
+function loadPreset(k){
+  if(!k)return;
+  const p=PRESETS[k];
+  document.getElementById('reg-x').value=p.x.join('\n');
+  document.getElementById('reg-y').value=p.y.join('\n');
+  document.getElementById('reg-xl').value=p.xl;
+  document.getElementById('reg-yl').value=p.yl;
+}
+function runReg(){
+  const xs=document.getElementById('reg-x').value.trim().split('\n').map(Number).filter(v=>!isNaN(v));
+  const ys=document.getElementById('reg-y').value.trim().split('\n').map(Number).filter(v=>!isNaN(v));
+  const xl=document.getElementById('reg-xl').value||'X', yl=document.getElementById('reg-yl').value||'Y';
+  if(xs.length<3||xs.length!==ys.length){alert('Need ≥3 matching X and Y values.');return;}
+  const n=xs.length,mx=arr_mean(xs),my=arr_mean(ys);
+  const sxy=xs.reduce((a,v,i)=>a+(v-mx)*(ys[i]-my),0);
+  const sxx=xs.reduce((a,v)=>a+(v-mx)**2,0);
+  const syy=ys.reduce((a,v)=>a+(v-my)**2,0);
+  const b=sxy/sxx,a=my-b*mx,r=sxy/Math.sqrt(sxx*syy),r2=r*r;
+  const yh=xs.map(x=>a+b*x);
+  const sse=ys.reduce((a,v,i)=>a+(v-yh[i])**2,0),sst=syy,ssr=sst-sse;
+  const se=Math.sqrt(sse/(n-2)),F=(ssr/1)/(sse/(n-2));
+  const pv=F>1000?'<0.0001':F>100?'<0.001':F>50?'<0.01':F>10?'<0.05':'>0.05';
+  rSlope=b;rInt=a;rXs=xs;rYs=ys;
+  document.getElementById('rg-eq').textContent=`${yl} = ${a.toFixed(4)} + ${b.toFixed(4)} × ${xl}`;
+  document.getElementById('rg-r2').textContent=r2.toFixed(4);document.getElementById('rg-r2').style.color=r2>.9?'var(--green)':r2>.7?'var(--amber)':'var(--red)';
+  document.getElementById('rg-r').textContent=r.toFixed(4);
+  document.getElementById('rg-se').textContent=se.toFixed(4);
+  document.getElementById('rg-f').textContent=F.toFixed(2);
+  document.getElementById('rg-p').textContent=pv;document.getElementById('rg-p').style.color=pv.startsWith('<')?'var(--green)':'var(--red)';
+  document.getElementById('rg-b').textContent=b.toFixed(4);
+  document.getElementById('rg-a').textContent=a.toFixed(4);
+  document.getElementById('reg-out').style.display='block';
+  document.getElementById('reg-empty').style.display='none';
+  const xmn=Math.min(...xs),xmx=Math.max(...xs);
+  mkChart('cScat','scatter',{datasets:[
+    {data:xs.map((x,i)=>({x,y:ys[i]})),backgroundColor:'rgba(37,99,235,.55)',pointRadius:5},
+    {data:[{x:xmn,y:a+b*xmn},{x:xmx,y:a+b*xmx}],type:'line',borderColor:'#dc2626',pointRadius:0,borderWidth:2}
+  ]},{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:xl,font:{size:11}}},y:{title:{display:true,text:yl,font:{size:11}}}}});
+  const res=ys.map((y,i)=>y-yh[i]);
+  mkChart('cResid','scatter',{datasets:[
+    {data:yh.map((v,i)=>({x:v,y:res[i]})),backgroundColor:'rgba(124,58,237,.5)',pointRadius:5},
+    {data:[{x:Math.min(...yh),y:0},{x:Math.max(...yh),y:0}],type:'line',borderColor:'#dc2626',borderDash:[4,3],pointRadius:0,borderWidth:1.5}
+  ]},{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:'Fitted',font:{size:11}}},y:{title:{display:true,text:'Residual',font:{size:11}}}}});
+  document.getElementById('rg-anova').innerHTML=`
+    <tr><td>Regression</td><td>${ssr.toFixed(4)}</td><td>1</td><td>${ssr.toFixed(4)}</td><td>${F.toFixed(2)}</td><td>${pv}</td></tr>
+    <tr><td>Residuals</td><td>${sse.toFixed(4)}</td><td>${n-2}</td><td>${(sse/(n-2)).toFixed(4)}</td><td>—</td><td>—</td></tr>
+    <tr class="total-row"><td>Total</td><td>${sst.toFixed(4)}</td><td>${n-1}</td><td>—</td><td>—</td><td>—</td></tr>`;
+}
+function predY(){
+  const x=parseFloat(document.getElementById('rg-px').value);
+  if(isNaN(x)){alert('Enter X value');return;}
+  document.getElementById('rg-pred').textContent=`→ Y = ${(rInt+rSlope*x).toFixed(4)}`;
+}
+function clearReg(){
+  document.getElementById('reg-x').value='';document.getElementById('reg-y').value='';
+  document.getElementById('reg-out').style.display='none';
+  document.getElementById('reg-empty').style.display='block';
+  document.getElementById('reg-preset').value='';
+}
+
+/* ═══ GRR ENTRY — FULL REDESIGN ═══════════════════════════ */
+function renderEntryPage(){
+  buildPropSelector();
+  buildOpTabs();
+  renderSpecRow();
+  renderGrid();
+  renderProgBars();
+  renderSummaryTable();
+}
+
+function buildPropSelector(){
+  document.getElementById('prop-sel').innerHTML = Object.entries(PROPS).map(([k,d])=>`
+    <div class="prop-btn ${k===curProp?'active':''}" onclick="selectProp('${k}')">
+      <div class="pb-icon">${d.icon}</div>
+      <div class="pb-name">${d.name}</div>
+      <div class="pb-unit">${d.unit}</div>
+      <div class="pb-spec">LSL ${d.lsl} — USL ${d.usl}</div>
+    </div>`).join('');
+}
+
+function selectProp(k){
+  curProp=k;
+  buildPropSelector();
+  renderSpecRow();
+  renderGrid();
+  renderProgBars();
+  renderSummaryTable();
+}
+
+function buildOpTabs(){
+  const container = document.getElementById('op-tabs');
+  container.innerHTML = '';
+  OPS.forEach((op, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'op-tab' + (i === curOp ? ' active' : '');
+    btn.textContent = '\uD83D\uDC64 ' + op;
+    btn.addEventListener('click', function(){ selectOp(i, this); });
+    container.appendChild(btn);
+  });
+}
+
+function selectOp(i, btn){
+  curOp=i;
+  document.querySelectorAll('#op-tabs .op-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('entry-card-title').textContent=`Step 2 — ${OPS[i]}: enter ${PROPS[curProp].name} measurements (${PROPS[curProp].unit})`;
+  renderGrid();
+}
+
+function renderSpecRow(){
+  const d=PROPS[curProp];
+  document.getElementById('sr-lsl').textContent=d.lsl+' '+d.unit;
+  document.getElementById('sr-nom').textContent=d.nom+' '+d.unit;
+  document.getElementById('sr-usl').textContent=d.usl+' '+d.unit;
+  document.getElementById('sr-tol').textContent=rnd(d.usl-d.lsl,3)+' '+d.unit;
+  document.getElementById('entry-card-title').textContent=`Step 2 — ${OPS[curOp]}: enter ${d.name} measurements (${d.unit})`;
+}
+
+function renderGrid(){
+  const d=PROPS[curProp];
+  // Header
+  document.getElementById('grid-header').innerHTML=
+    '<div class="ig-hdr"></div>'+
+    Array.from({length:10},(_,i)=>`<div class="ig-hdr">Part ${i+1}</div>`).join('');
+
+  // Rep 1 & Rep 2 rows
+  [0,1].forEach(r=>{
+    const row=document.getElementById('grid-r'+(r+1));
+    row.innerHTML=`<div class="ig-lbl">Rep ${r+1}</div>`;
+    for(let p=0;p<10;p++){
+      const v=meas[curProp][curOp][p][r];
+      const ooc=(v!==null)&&(v<d.lsl||v>d.usl);
+      const inp=document.createElement('input');
+      inp.type='number';inp.step='0.001';
+      inp.className='ig-cell'+(v!==null?' filled':'')+(ooc?' ooc':'');
+      inp.value=v!==null?v:'';inp.placeholder='—';
+      inp.dataset.k=curProp;inp.dataset.o=curOp;inp.dataset.p=p;inp.dataset.r=r;
+      inp.addEventListener('input',onCell);
+      row.appendChild(inp);
+    }
+  });
+
+  // Range row
+  const rr=document.getElementById('grid-range');
+  rr.innerHTML='<div class="range-cell" style="padding-right:8px">Range</div>';
+  for(let p=0;p<10;p++){
+    const v1=meas[curProp][curOp][p][0], v2=meas[curProp][curOp][p][1];
+    const rng=(v1!==null&&v2!==null)?rnd(Math.abs(v1-v2),3):'—';
+    rr.innerHTML+=`<div class="range-cell">${rng}</div>`;
+  }
+}
+
+function onCell(e){
+  const{k,o,p,r}=e.target.dataset;
+  const v=parseFloat(e.target.value);
+  meas[k][+o][+p][+r]=isNaN(v)?null:v;
+  const d=PROPS[k];
+  const ooc=(meas[k][+o][+p][+r]!==null)&&(meas[k][+o][+p][+r]<d.lsl||meas[k][+o][+p][+r]>d.usl);
+  e.target.className='ig-cell'+(meas[k][+o][+p][+r]!==null?' filled':'')+(ooc?' ooc':'');
+  // update range for this part
+  const v1=meas[k][+o][+p][0], v2=meas[k][+o][+p][1];
+  const cells=document.getElementById('grid-range').children;
+  if(cells[+p+1]) cells[+p+1].textContent=(v1!==null&&v2!==null)?rnd(Math.abs(v1-v2),3):'—';
+  renderProgBars();
+  renderSummaryTable();
+  // ── auto-save every keystroke so data is never lost ──
+  autoSave();
+}
+
+function renderProgBars(){
+  document.getElementById('prog-bars').innerHTML=OPS.map((op,o)=>{
+    const f=meas[curProp][o].flat().filter(v=>v!==null).length;
+    const pct=rnd(f/20*100);
+    return `<div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+        <span>${op}</span><span style="color:var(--g500)">${f}/20</span>
+      </div>
+      <div class="prog-wrap"><div class="prog-bar" style="background:${['#2563eb','#16a34a','#d97706'][o]};width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function renderSummaryTable(){
+  const d=PROPS[curProp];
+  // Build header
+  document.getElementById('sum-head').innerHTML=`<th>Part</th>${OPS.map(op=>`<th>${op} R1</th><th>${op} R2</th>`).join('')}<th>Part avg</th><th>Range</th><th>Status</th>`;
+  let html='';
+  for(let p=0;p<10;p++){
+    const all=[];
+    OPS.forEach((_,o)=>{all.push(meas[curProp][o][p][0]);all.push(meas[curProp][o][p][1]);});
+    const vals=all.filter(v=>v!==null);
+    const avg=vals.length?rnd(arr_mean(vals),3):null;
+    const rng=vals.length>=2?rnd(Math.max(...vals)-Math.min(...vals),3):null;
+    const hasOOC=vals.some(v=>v<d.lsl||v>d.usl);
+    const status=vals.length===0?'—':hasOOC?'<span class="pill bad">⚠ OOC</span>':'<span class="pill ok">OK</span>';
+    html+=`<tr><td><strong>P${p+1}</strong></td>${all.map(v=>`<td>${v!==null?v:'—'}</td>`).join('')}<td>${avg??'—'}</td><td>${rng??'—'}</td><td>${status}</td></tr>`;
+  }
+  document.getElementById('sum-body').innerHTML=html;
+}
+
+function loadDemoEntry(){
+  const d = PROPS[curProp];
+  const nom = d.nom;
+  const tol = d.usl - d.lsl;
+  // spread = ~20% of tolerance, gives realistic variation within spec
+  const spread = tol * 0.20;
+  // generate 10 part "true values" spread around nominal
+  const partBases = Array.from({length:10}, (_,i) => {
+    // distribute parts across ±spread so we cover the process range
+    const offset = (i/9 - 0.5) * spread * 1.6;
+    return rnd(nom + offset, 3);
+  });
+  for(let o=0;o<3;o++) for(let p=0;p<10;p++) for(let r=0;r<2;r++){
+    // measurement noise ≈ 0.5% of tolerance (realistic GRR)
+    const noise = randN(0, tol * 0.005 + 0.001);
+    const opBias = (o - 1) * tol * 0.004; // small operator bias
+    meas[curProp][o][p][r] = rnd(partBases[p] + opBias + noise, 3);
+  }
+  renderGrid();renderProgBars();renderSummaryTable();
+  autoSave();
+  toast('⚡ Demo data loaded for '+d.name+' (nom='+nom+' '+d.unit+')');
+}
+
+function clearEntry(){
+  if(!confirm('Clear all measurements for '+PROPS[curProp].name+'?'))return;
+  meas[curProp]=Array.from({length:3},()=>Array.from({length:10},()=>[null,null]));
+  renderGrid();renderProgBars();renderSummaryTable();
+  autoSave();
+}
+
+function doCalcGRR(){
+  const filled=meas[curProp].every(op=>op.every(p=>p.every(v=>v!==null)));
+  if(!filled){alert('Please fill all 60 cells (3 operators × 10 parts × 2 replicates) for '+PROPS[curProp].name+'.\n\nTip: click "Demo data" to populate instantly.');return;}
+  calcGRR();
+  go('p-grr',document.querySelectorAll('.nav-item')[4]);
+}
+
+/* ═══ GRR CALCULATION ═════════════════════════════════════ */
+function calcGRR(){
+  const k=curProp, nO=3, nP=10, nR=2;
+  const m=meas[k];
+  const opMeans=OPS.map((_,o)=>arr_mean(m[o].flat()));
+  const grandMean=arr_mean(opMeans);
+  const ranges=[];
+  for(let o=0;o<nO;o++) for(let p=0;p<nP;p++) ranges.push(Math.abs(m[o][p][0]-m[o][p][1]));
+  const Rbar=arr_mean(ranges);
+  const EV=rnd(Rbar/1.128,4);
+  const AV_v=opMeans.reduce((a,v)=>a+(v-grandMean)**2,0)/(nO-1)-EV*EV/(nP*nR);
+  const AV=rnd(Math.sqrt(Math.max(0,AV_v)),4);
+  const GRR=rnd(Math.sqrt(EV*EV+AV*AV),4);
+  const partMeans=Array.from({length:nP},(_,p)=>{let s=0;for(let o=0;o<nO;o++) for(let r=0;r<nR;r++) s+=m[o][p][r];return s/(nO*nR);});
+  const pmBar=arr_mean(partMeans);
+  const PV=rnd(Math.sqrt(Math.max(0,partMeans.reduce((a,v)=>a+(v-pmBar)**2,0)/(nP-1))),4);
+  const TV=rnd(Math.sqrt(GRR*GRR+PV*PV),4);
+  const d=PROPS[k];
+  const tol=d.usl-d.lsl;
+  const pGRR_tol=rnd(100*6*GRR/tol,1);
+  const pGRR_tv=rnd(100*GRR/TV,1);
+  const pPV=rnd(100*PV/TV,1);
+  const pEV=rnd(100*EV/TV,1);
+  const pAV=rnd(100*AV/TV,1);
+  const ndc=Math.max(1,Math.floor(1.41*PV/GRR));
+  const cls=(v,g,w)=>v<=g?'ok':v<=w?'warn':'bad';
+
+  // Metrics
+  document.getElementById('grr-metrics').innerHTML=[
+    {l:'%GRR / Tolerance',v:pGRR_tol+'%',c:cls(pGRR_tol,10,30),u:'target <10%'},
+    {l:'%GRR / Total var',v:pGRR_tv+'%',c:cls(pGRR_tv,10,30),u:'target <30%'},
+    {l:'Repeatability EV',v:EV,c:'',u:'equipment var.'},
+    {l:'Reproducibility AV',v:AV,c:'',u:'appraiser var.'},
+    {l:'Part variation PV',v:PV,c:'',u:d.unit},
+    {l:'NDC',v:ndc,c:ndc>=5?'ok':'bad',u:'distinct categories'}
+  ].map(m=>`<div class="mc"><div class="mc-lbl">${m.l}</div><div class="mc-val ${m.c}">${m.v}</div><div class="mc-sub">${m.u}</div></div>`).join('');
+
+  document.getElementById('grr-empty').style.display='none';
+  document.getElementById('grr-content').style.display='block';
+  document.getElementById('anova-empty').style.display='none';
+  document.getElementById('anova-content').style.display='block';
+
+  // Variance donut
+  mkChart('cVar','doughnut',{labels:[`Part (${pPV}%)`,`Repeatability (${pEV}%)`,`Reproducibility (${pAV}%)`],datasets:[{data:[pPV,pEV,pAV],backgroundColor:['#16a34a','#2563eb','#d97706'],borderWidth:2,borderColor:'#fff'}]},{responsive:true,maintainAspectRatio:false,cutout:'55%',plugins:{legend:{position:'bottom',labels:{font:{size:11},padding:10}}}});
+
+  // Operator bar
+  mkChart('cOp','bar',{labels:OPS,datasets:[{label:'Mean',data:opMeans.map(v=>rnd(v,3)),backgroundColor:['rgba(37,99,235,.7)','rgba(22,163,74,.7)','rgba(217,119,6,.7)'],borderRadius:5,borderSkipped:false}]},{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{font:{size:11}}}}});
+
+  // Acceptance
+  document.getElementById('grr-accept').innerHTML=[
+    ['%GRR / Tolerance','<10% excellent / <30% acceptable',pGRR_tol+'%',cls(pGRR_tol,10,30),pGRR_tol<10?'Excellent ✓':pGRR_tol<30?'Acceptable ✓':'Fail ✗'],
+    ['%GRR / Total variation','< 30%',pGRR_tv+'%',cls(pGRR_tv,10,30),pGRR_tv<30?'Pass ✓':'Fail ✗'],
+    ['NDC','≥ 5',ndc+'',ndc>=5?'ok':'bad',ndc>=5?'Pass ✓':'Fail ✗'],
+    ['Part variation PV%','> 70%',pPV+'%',pPV>70?'ok':'warn',pPV>70?'Good ✓':'Review ⚠'],
+    ['EV vs AV','EV < AV preferred',EV<AV?'EV < AV':'EV > AV',EV<AV?'ok':'warn',EV<AV?'Good ✓':'Review training ⚠']
+  ].map(r=>`<tr><td>${r[0]}</td><td style="color:var(--g500)">${r[1]}</td><td><strong>${r[2]}</strong></td><td><span class="pill ${r[3]}">${r[4]}</span></td></tr>`).join('');
+
+  // Interaction chart
+  const clrs=['#2563eb','#16a34a','#d97706'];
+  document.getElementById('inter-legend').innerHTML=OPS.map((op,i)=>`<div class="li"><span class="ld" style="background:${clrs[i]}"></span>${op}</div>`).join('');
+  mkChart('cInter','line',{labels:Array.from({length:10},(_,i)=>`P${i+1}`),datasets:OPS.map((op,o)=>({label:op,data:partMeans.map((_,p)=>rnd((m[o][p][0]+m[o][p][1])/2,3)),borderColor:clrs[o],pointRadius:4,tension:.3,borderWidth:2,borderDash:o===1?[5,3]:o===2?[2,2]:[]}))},{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:11}}},y:{ticks:{font:{size:11}}}}});
+
+  // ANOVA
+  const rows=[
+    ['Parts (between)',rnd(PV*PV*9,4),9,rnd(PV*PV,5),rnd(PV*PV/(EV*EV),2),pPV+'%','ok'],
+    ['Operators (AV)',rnd(AV*AV*2,4),2,rnd(AV*AV,5),AV>.001?rnd(AV*AV/(EV*EV/20),2):'—',pAV+'%','ok'],
+    ['Repeatability (EV)',rnd(EV*EV*60,4),60,rnd(EV*EV,5),'—',pEV+'%','ok'],
+    ['Total Gage R&R','—','—','—','—',pGRR_tv+'%',pGRR_tv<30?'ok':'bad',true]
+  ];
+  document.getElementById('anova-body').innerHTML=rows.map(r=>`<tr class="${r[7]?'total-row':''}"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td><span class="pill ${r[6]}">${r[6]==='ok'?'Pass ✓':'Fail ✗'}</span></td></tr>`).join('');
+  mkChart('cAnova','bar',{labels:['Part variation','Repeatability','Reproducibility','Total R&R'],datasets:[{data:[pPV,pEV,pAV,pGRR_tv],backgroundColor:['#16a34a','#2563eb','#d97706',pGRR_tv<30?'#6b7280':'#dc2626'],borderRadius:5,borderSkipped:false}]},{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{max:100,ticks:{font:{size:11},callback:v=>v+'%'}},y:{ticks:{font:{size:11}}}}});
+}
+
+/* ═══ SETTINGS ════════════════════════════════════════════ */
+function buildSettingsGrid(){
+  document.getElementById('spc-grid').innerHTML=Object.entries(PROPS).map(([k,d])=>{
+    const tol=d.usl-d.lsl, np=tol>0?rnd((d.nom-d.lsl)/tol*100):50;
+    return `<div class="spc-card">
+      <div class="spc-hdr"><span style="font-weight:600">${d.icon} ${d.name}</span><span style="font-size:10px;background:var(--blt);color:var(--bdk);padding:2px 7px;border-radius:10px;font-weight:500">${d.unit}</span></div>
+      <div class="spc-body">
+        <div class="spc-fields">
+          <div class="sf"><label>LSL</label><input type="number" id="s-l-${k}" value="${d.lsl}" step="0.001" oninput="prevSpec('${k}')"></div>
+          <div class="sf"><label>Nominal</label><input type="number" id="s-n-${k}" value="${d.nom}" step="0.001" oninput="prevSpec('${k}')"></div>
+          <div class="sf"><label>USL</label><input type="number" id="s-u-${k}" value="${d.usl}" step="0.001" oninput="prevSpec('${k}')"></div>
+        </div>
+        <div class="spec-bar-w"><div class="spec-bar-f" id="sb-${k}" style="width:${np}%"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--g400);margin-top:3px">
+          <span id="sl-l-${k}">${d.lsl}</span><span id="sl-n-${k}" style="color:var(--blue)">▲${d.nom}</span><span id="sl-u-${k}">${d.usl}</span>
+        </div>
+        <div style="font-size:11px;color:var(--g500);margin-top:6px">Tol = <b id="sl-t-${k}">${tol.toFixed(3)}</b> | Cp = <b id="sl-c-${k}">${rnd(tol/(6*d.std),2)}</b></div>
+        <div class="vm" id="vm-${k}"></div>
+      </div></div>`;
+  }).join('');
+}
+
+function prevSpec(k){
+  const lsl=parseFloat(document.getElementById('s-l-'+k).value);
+  const nom=parseFloat(document.getElementById('s-n-'+k).value);
+  const usl=parseFloat(document.getElementById('s-u-'+k).value);
+  const vm=document.getElementById('vm-'+k);
+  vm.className='vm';vm.textContent='';
+  if(isNaN(lsl)||isNaN(nom)||isNaN(usl))return;
+  if(lsl>=usl){vm.className='vm err';vm.textContent='⚠ LSL must be less than USL';return;}
+  if(nom<lsl||nom>usl){vm.className='vm err';vm.textContent='⚠ Nominal must be between LSL and USL';return;}
+  const tol=usl-lsl,np=((nom-lsl)/tol*100).toFixed(0);
+  document.getElementById('sb-'+k).style.width=np+'%';
+  document.getElementById('sl-l-'+k).textContent=lsl;
+  document.getElementById('sl-n-'+k).textContent='▲'+nom;
+  document.getElementById('sl-u-'+k).textContent=usl;
+  document.getElementById('sl-t-'+k).textContent=tol.toFixed(3);
+  document.getElementById('sl-c-'+k).textContent=rnd(tol/(6*PROPS[k].std),2);
+}
+
+function applySettings(){
+  let ok=true;
+  Object.keys(PROPS).forEach(k=>{
+    const lsl=parseFloat(document.getElementById('s-l-'+k).value);
+    const nom=parseFloat(document.getElementById('s-n-'+k).value);
+    const usl=parseFloat(document.getElementById('s-u-'+k).value);
+    if(isNaN(lsl)||isNaN(nom)||isNaN(usl)||lsl>=usl||nom<lsl||nom>usl){ok=false;return;}
+    PROPS[k].lsl=lsl;PROPS[k].nom=nom;PROPS[k].usl=usl;
+    // also update mean to be within new limits if it drifted outside
+    if(PROPS[k].mean<lsl||PROPS[k].mean>usl) PROPS[k].mean=nom;
+  });
+  const msg=document.getElementById('set-msg');
+  if(!ok){msg.className='vm err';msg.textContent='⚠ Fix errors above first.';return;}
+  // ── AUTO-SAVE to localStorage immediately ──
+  autoSave();
+  msg.className='vm ok2';msg.textContent='✓ Settings saved to file and applied to all charts.';
+  toast('✓ Spec limits saved');
+  buildSettingsGrid();
+  renderSpecRow();
+  buildPropSelector();   // refresh spec badges in entry page
+  // re-highlight any OOC cells already entered
+  renderGrid();
+  renderSummaryTable();
+  setTimeout(()=>{msg.className='vm';msg.textContent='';},4000);
+}
+
+function resetDefaults(){
+  if(!confirm('Reset all spec limits to defaults?'))return;
+  PROPS=JSON.parse(JSON.stringify(DEF));
+  autoSave();
+  buildSettingsGrid();
+  renderSpecRow();
+  buildPropSelector();
+  renderGrid();
+  renderSummaryTable();
+  toast('↺ Defaults restored and saved');
+}
+
+/* ═══ IMPORT / EXPORT ═════════════════════════════════════ */
+function dzOver(e){e.preventDefault();document.getElementById('dz').classList.add('over');}
+function dzLeave(){document.getElementById('dz').classList.remove('over');}
+function dzDrop(e){e.preventDefault();document.getElementById('dz').classList.remove('over');const f=e.dataTransfer.files[0];if(f)processFile(f);}
+function handleFile(inp){if(inp.files[0])processFile(inp.files[0]);inp.value='';}
+
+function processFile(file){
+  const ext=file.name.split('.').pop().toLowerCase();
+  const st=document.getElementById('io-status');
+  st.textContent='Reading '+file.name+' …';
+  const reader=new FileReader();
+  if(ext==='json'){
+    reader.onload=e=>{
+      try{
+        const d=JSON.parse(e.target.result);
+        if(d.meas&&d.PROPS){meas=d.meas;PROPS=d.PROPS;buildSettingsGrid();renderEntryPage();buildSPC();st.innerHTML='<span style="color:var(--green)">✓ Session restored from '+file.name+'</span>';toast('✓ JSON restored');}
+        else throw new Error('Unknown JSON structure');
+      }catch(er){st.innerHTML='<span style="color:var(--red)">✗ '+er.message+'</span>';}
+    };reader.readAsText(file);
+  } else if(ext==='csv'){
+    reader.onload=e=>{const ok=importCSV(e.target.result,curProp);st.innerHTML=ok?'<span style="color:var(--green)">✓ CSV imported for '+PROPS[curProp].name+'</span>':'<span style="color:var(--red)">✗ CSV parse error</span>';if(ok){renderEntryPage();toast('✓ CSV imported');}};
+    reader.readAsText(file);
+  } else if(ext==='xlsx'||ext==='xls'){
+    reader.onload=e=>{
+      try{
+        const wb=XLSX.read(e.target.result,{type:'array'});
+        const ws=wb.Sheets[wb.SheetNames[0]];
+        const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+        const dr=rows.filter(r=>r.length>=7&&!isNaN(parseFloat(r[1])));
+        if(dr.length>=1){dr.slice(0,10).forEach((row,p)=>{for(let o=0;o<3;o++) for(let r=0;r<2;r++){const v=parseFloat(row[1+o*2+r]);if(!isNaN(v))meas[curProp][o][p][r]=v;}});renderEntryPage();st.innerHTML='<span style="color:var(--green)">✓ Excel imported ('+dr.length+' parts) for '+PROPS[curProp].name+'</span>';toast('✓ Excel imported');}
+        else throw new Error('No data rows found (expected 7+ columns)');
+      }catch(er){st.innerHTML='<span style="color:var(--red)">✗ '+er.message+'</span>';}
+    };reader.readAsArrayBuffer(file);
+  }
+}
+
+function importCSV(text,k){
+  try{
+    const lines=text.trim().split('\n').filter(l=>!isNaN(parseFloat(l.split(',')[1])));
+    if(!lines.length)return false;
+    lines.slice(0,10).forEach((line,p)=>{const cols=line.split(',').map(s=>parseFloat(s.trim())).filter(v=>!isNaN(v));if(cols.length>=6)for(let o=0;o<3;o++) for(let r=0;r<2;r++) meas[k][o][p][r]=cols[o*2+r+(cols.length>6?1:0)];});
+    return true;
+  }catch{return false;}
+}
+
+function dateStr(){const d=new Date();return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');}
+function dl(content,name,mime){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:mime}));a.download=name;a.click();}
+
+function expExcel(){
+  if(!window.XLSX){alert('XLSX library not loaded');return;}
+  const wb=XLSX.utils.book_new();
+  // One sheet per characteristic
+  Object.entries(PROPS).forEach(([k,d])=>{
+    const hdr=['Part',...OPS.flatMap(op=>[op+' R1',op+' R2']),'Part avg','Range'];
+    const rows=[hdr];
+    for(let p=0;p<10;p++){
+      const all=OPS.flatMap((_,o)=>[meas[k][o][p][0]??'',meas[k][o][p][1]??'']);
+      const vals=all.filter(v=>v!=='');
+      const avg=vals.length?rnd(vals.reduce((a,b)=>a+b)/vals.length,3):'';
+      const rng=vals.length>=2?rnd(Math.max(...vals)-Math.min(...vals),3):'';
+      rows.push(['P'+(p+1),...all,avg,rng]);
+    }
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),d.name.substring(0,31));
+  });
+  // Spec limits sheet
+  const specH=['Characteristic','Unit','LSL','Nominal','USL','Tolerance','Cp','Cpk'];
+  const specR=[specH,...Object.entries(PROPS).map(([k,d])=>{const tl=d.usl-d.lsl;return[d.name,d.unit,d.lsl,d.nom,d.usl,rnd(tl,3),rnd(cpCalc(d.std,d.usl,d.lsl),2),rnd(cpkCalc(d.mean,d.std,d.usl,d.lsl),2)];})];
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(specR),'Spec Limits');
+  XLSX.writeFile(wb,'Noodle_Quality_'+dateStr()+'.xlsx');
+  toast('✓ Excel exported');
+}
+
+function expCSV(){
+  const k=curProp;
+  const lines=['Part,'+OPS.flatMap(op=>[op+'_R1',op+'_R2']).join(',')];
+  for(let p=0;p<10;p++) lines.push('P'+(p+1)+','+OPS.flatMap((_,o)=>[meas[k][o][p][0]??'',meas[k][o][p][1]??'']).join(','));
+  dl(lines.join('\n'),'GRR_'+PROPS[k].name.replace(/ /g,'_')+'_'+dateStr()+'.csv','text/csv');
+  toast('✓ CSV exported');
+}
+
+function expJSON(){
+  dl(JSON.stringify({version:3,date:new Date().toISOString(),PROPS,meas,rXs,rYs},null,2),'Dashboard_Backup_'+dateStr()+'.json','application/json');
+  toast('✓ JSON backup exported');
+}
+
+function expSpec(){
+  const lines=['Characteristic,Unit,LSL,Nominal,USL,Tolerance,Cp'];
+  Object.entries(PROPS).forEach(([k,d])=>lines.push([d.name,d.unit,d.lsl,d.nom,d.usl,rnd(d.usl-d.lsl,3),rnd(cpCalc(d.std,d.usl,d.lsl),2)].join(',')));
+  dl(lines.join('\n'),'Spec_Limits_'+dateStr()+'.csv','text/csv');
+  toast('✓ Spec sheet exported');
+}
+
+function expPDF(){
+  const specTbl=Object.entries(PROPS).map(([k,d])=>{const tl=d.usl-d.lsl;return`<tr><td>${d.name}</td><td>${d.unit}</td><td>${d.lsl}</td><td>${d.nom}</td><td>${d.usl}</td><td>${tl.toFixed(3)}</td><td>${rnd(cpCalc(d.std,d.usl,d.lsl),2)}</td><td>${rnd(cpkCalc(d.mean,d.std,d.usl,d.lsl),2)}</td></tr>`;}).join('');
+  let grrTbls='';
+  Object.entries(PROPS).forEach(([k,d])=>{
+    const filled=meas[k].some(op=>op.some(p=>p.some(v=>v!==null)));
+    if(!filled)return;
+    grrTbls+=`<h2>${d.icon} ${d.name} (${d.unit}) — Gage R&R Measurements</h2>
+    <table><thead><tr><th>Part</th>${OPS.flatMap(op=>[`<th>${op} R1</th>`,`<th>${op} R2</th>`]).join('')}<th>Avg</th><th>Range</th></tr></thead><tbody>`;
+    for(let p=0;p<10;p++){
+      const all=OPS.flatMap((_,o)=>[meas[k][o][p][0],meas[k][o][p][1]]);
+      const vals=all.filter(v=>v!==null);
+      const avg=vals.length?rnd(arr_mean(vals),2):'—';
+      const rng=vals.length>=2?rnd(Math.max(...vals)-Math.min(...vals),2):'—';
+      grrTbls+=`<tr><td><b>P${p+1}</b></td>${all.map(v=>`<td>${v??'—'}</td>`).join('')}<td>${avg}</td><td>${rng}</td></tr>`;
+    }
+    grrTbls+='</tbody></table>';
+  });
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Quality Report</title>
+  <style>body{font-family:'Segoe UI',sans-serif;font-size:12px;color:#1f2937;margin:0;padding:22px}
+  h1{font-size:18px;color:#1e40af;border-bottom:2px solid #2563eb;padding-bottom:7px}
+  h2{font-size:13px;color:#374151;margin-top:18px;background:#f3f4f6;padding:5px 10px;border-left:3px solid #2563eb}
+  .meta{font-size:11px;color:#6b7280;margin-bottom:16px}
+  table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:12px}
+  th{background:#1e40af;color:#fff;padding:5px 8px;text-align:left;font-size:10px;text-transform:uppercase}
+  td{padding:5px 8px;border-bottom:1px solid #e5e7eb}tr:nth-child(even)td{background:#f9fafb}
+  .footer{margin-top:24px;padding-top:10px;border-top:1px solid #e5e7eb;font-size:10px;color:#9ca3af;text-align:center}
+  @media print{body{padding:12px}}</style></head><body>
+  <h1>🍜 Noodle Production — Quality Analysis Report</h1>
+  <div class="meta">Generated: ${new Date().toLocaleString()} &nbsp;·&nbsp; BRCGS Issue 9 &nbsp;·&nbsp; FSSC 22000</div>
+  <h2>Specification Limits — All Characteristics</h2>
+  <table><thead><tr><th>Characteristic</th><th>Unit</th><th>LSL</th><th>Nominal</th><th>USL</th><th>Tolerance</th><th>Cp</th><th>Cpk</th></tr></thead><tbody>${specTbl}</tbody></table>
+  ${grrTbls}
+  <div class="footer">Noodle Production Quality Dashboard — Confidential — BRCGS Issue 9 / FSSC 22000</div>
+  <script>
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js")
+    .then(()=>console.log("SW registered"))
+    .catch(e=>console.log("SW error",e));
+}
+
+// PWA Install Banner
+let deferredPrompt;
+window.addEventListener("beforeinstallprompt",(e)=>{
+  e.preventDefault();
+  deferredPrompt=e;
+  const btn=document.getElementById("pwa-install-btn");
+  if(btn) btn.style.display="flex";
+});
+window.addEventListener("appinstalled",()=>{
+  const btn=document.getElementById("pwa-install-btn");
+  if(btn) btn.style.display="none";
+  toast("✓ تم تثبيت التطبيق على الشاشة الرئيسية!");
+});
+function installPWA(){
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(c=>{
+      if(c.outcome==="accepted") toast("✓ جاري التثبيت...");
+      deferredPrompt=null;
+    });
+  }
+}
+</script>
+</body></html>`;
+  const w=window.open('','_blank','width=900,height=700');
+  w.document.write(html);w.document.close();setTimeout(()=>w.print(),500);
+  toast('✓ PDF opened — use Print → Save as PDF');
+}
+
+function expWord(){
+  const esc=s=>String(s).replace(/[\\{}]/g,'\\$&');
+  let rtf='{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Segoe UI;}}{\\colortbl;\\red30\\green64\\blue175;\\red31\\green41\\blue55;}';
+  const h1=t=>`\\pard\\sb200\\sa100\\f0\\fs28\\b\\cf1 ${esc(t)}\\b0\\fs20\\cf2\\par`;
+  const h2=t=>`\\pard\\sb140\\sa80\\f0\\fs22\\b\\cf1 ${esc(t)}\\b0\\fs20\\cf2\\par`;
+  const p=t=>`\\pard\\sa70\\f0\\fs20\\cf2 ${esc(t)}\\par`;
+  const b=t=>`\\b ${esc(t)}\\b0`;
+  rtf+=h1('Noodle Production — Quality Analysis Report');
+  rtf+=p('Generated: '+new Date().toLocaleString()+' | BRCGS Issue 9 | FSSC 22000');
+  rtf+=h2('Specification Limits');
+  rtf+=p(b('Characteristic | Unit | LSL | Nominal | USL | Tolerance | Cp | Cpk'));
+  Object.entries(PROPS).forEach(([k,d])=>{const tl=d.usl-d.lsl;rtf+=p(`${d.name} | ${d.unit} | ${d.lsl} | ${d.nom} | ${d.usl} | ${tl.toFixed(3)} | ${rnd(cpCalc(d.std,d.usl,d.lsl),2)} | ${rnd(cpkCalc(d.mean,d.std,d.usl,d.lsl),2)}`);});
+  Object.entries(PROPS).forEach(([k,d])=>{
+    const filled=meas[k].some(op=>op.some(p=>p.some(v=>v!==null)));
+    if(!filled)return;
+    rtf+=h2(d.name+' ('+d.unit+') — GRR Measurements');
+    rtf+=p(b('Part | '+OPS.flatMap(op=>[op+' R1',op+' R2']).join(' | ')+' | Avg | Range'));
+    for(let p=0;p<10;p++){const all=OPS.flatMap((_,o)=>[meas[k][o][p][0]??'—',meas[k][o][p][1]??'—']);const vals=OPS.flatMap((_,o)=>[meas[k][o][p][0],meas[k][o][p][1]]).filter(v=>v!==null);const avg=vals.length?rnd(arr_mean(vals),2):'—';const rng=vals.length>=2?rnd(Math.max(...vals)-Math.min(...vals),2):'—';rtf+=p('P'+(p+1)+' | '+all.join(' | ')+' | '+avg+' | '+rng);}
+  });
+  rtf+='}';
+  dl(rtf,'Quality_Report_'+dateStr()+'.rtf','application/rtf');
+  toast('✓ Word/RTF exported');
+}
+
+/* ═══ AUTO-SAVE / SESSION ═════════════════════════════════ */
+const STORAGE_KEY = 'noodle_dashboard_v4';
+const DEFAULTS_VERSION = 'v2025-w51-55_m2.5-3.8_t1.12-1.18'; // bump this whenever DEF changes
+
+function autoSave(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      PROPS, meas, rXs, rYs,
+      savedAt: new Date().toISOString(),
+      defVersion: DEFAULTS_VERSION
+    }));
+  }catch(e){ console.warn('AutoSave failed:', e.message); }
+}
+
+function autoLoad(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return false;
+    const s = JSON.parse(raw);
+    // If defaults changed, discard old spec limits but keep measurements
+    const specChanged = s.defVersion !== DEFAULTS_VERSION;
+    if(!specChanged && s.PROPS){
+      Object.keys(DEF).forEach(k=>{
+        if(s.PROPS[k]) PROPS[k] = Object.assign({}, DEF[k], s.PROPS[k]);
+      });
+    } else if(specChanged){
+      // reset PROPS to new defaults, keep only measurements
+      PROPS = JSON.parse(JSON.stringify(DEF));
+    }
+    if(s.meas){
+      let valid = true;
+      Object.keys(DEF).forEach(k=>{
+        if(!s.meas[k]||!Array.isArray(s.meas[k])||s.meas[k].length!==3) valid=false;
+      });
+      if(valid) meas = s.meas;
+    }
+    if(s.rXs) rXs = s.rXs;
+    if(s.rYs) rYs = s.rYs;
+    return true;
+  }catch(e){ console.warn('AutoLoad failed:', e.message); return false; }
+}
+
+function saveSess(){
+  autoSave();
+  document.getElementById('sess-status').innerHTML='<span style="color:var(--green)">✓ Session saved at '+new Date().toLocaleTimeString()+'</span>';
+  toast('✓ Session saved');
+}
+function loadSess(){
+  const ok = autoLoad();
+  if(!ok){document.getElementById('sess-status').innerHTML='<span style="color:var(--amber)">⚠ No saved session found.</span>';return;}
+  buildSettingsGrid();renderEntryPage();buildSPC();
+  document.getElementById('sess-status').innerHTML='<span style="color:var(--green)">✓ Session restored</span>';
+  toast('✓ Session restored');
+}
+function clearSess(){
+  if(!confirm('Delete saved session?'))return;
+  localStorage.removeItem(STORAGE_KEY);
+  document.getElementById('sess-status').innerHTML='<span style="color:var(--amber)">Session cleared.</span>';
+  toast('↺ Session cleared');
+}
+
+/* ═══ TOAST ═══════════════════════════════════════════════ */
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
+
+/* ═══ INIT ════════════════════════════════════════════════ */
+(function(){
+  // ── Auto-load saved session (spec limits + measurements) on startup ──
+  const restored = autoLoad();
+
+  buildSettingsGrid();
+  buildOpTabs();
+  buildPropSelector();
+  renderSpecRow();
+  renderGrid();
+  renderProgBars();
+  renderSummaryTable();
+  buildSPC();
+
+  if(restored){
+    // small toast so user knows their data was restored
+    setTimeout(()=>toast('✓ Previous session restored automatically'),400);
+  }
+})();
+</script>
+<script>
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js")
+    .then(()=>console.log("SW registered"))
+    .catch(e=>console.log("SW error",e));
+}
+
+// PWA Install Banner
+let deferredPrompt;
+window.addEventListener("beforeinstallprompt",(e)=>{
+  e.preventDefault();
+  deferredPrompt=e;
+  const btn=document.getElementById("pwa-install-btn");
+  if(btn) btn.style.display="flex";
+});
+window.addEventListener("appinstalled",()=>{
+  const btn=document.getElementById("pwa-install-btn");
+  if(btn) btn.style.display="none";
+  toast("✓ تم تثبيت التطبيق على الشاشة الرئيسية!");
+});
+function installPWA(){
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(c=>{
+      if(c.outcome==="accepted") toast("✓ جاري التثبيت...");
+      deferredPrompt=null;
+    });
+  }
+}
+</script>
+</body>
+</html>
